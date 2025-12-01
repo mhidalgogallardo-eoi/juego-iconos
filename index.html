@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego Económico - Versión Final 60s</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            padding: 20px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 { color: #2c3e50; margin: 0; }
+        h2 { color: #7f8c8d; font-size: 1rem; margin-bottom: 20px; }
+
+        /* Cronómetro */
+        .timer-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .timer-container {
+            background: #fff;
+            padding: 10px 30px;
+            border-radius: 50px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            border: 2px solid #3498db;
+            min-width: 120px;
+        }
+
+        #timer {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #3498db;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .timer-finished #timer {
+            color: #e74c3c;
+        }
+
+        /* Botón de parar tiempo */
+        #btn-stop-timer {
+            background-color: #f39c12;
+            color: white;
+            border-radius: 50px;
+            width: 50px;
+            height: 50px;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+        #btn-stop-timer:hover { transform: scale(1.1); background-color: #e67e22; }
+        #btn-stop-timer:active { transform: scale(0.95); }
+
+        /* Contenedor de Tarjetas */
+        .cards-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px;
+            max-width: 1200px;
+            margin-bottom: 30px;
+            width: 100%;
+        }
+
+        /* Tarjeta individual */
+        .card {
+            background: white;
+            border-radius: 15px;
+            width: 180px;
+            height: 220px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            cursor: pointer; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: transform 0.3s, box-shadow 0.3s;
+            border-bottom: 5px solid #bdc3c7;
+            padding: 10px;
+        }
+
+        /* Estado bloqueado (visualmente) */
+        .card.locked {
+            opacity: 0.95;
+            background-color: #fbfbfb;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+
+        .card.revealed {
+            background-color: #e8f6ff;
+            border-bottom-color: #2ecc71;
+            opacity: 1;
+        }
+
+        .icons {
+            font-size: 4rem;
+            margin-bottom: 15px;
+        }
+
+        .solution {
+            opacity: 0; /* Oculto por defecto */
+            font-size: 1rem;
+            font-weight: bold;
+            color: #2c3e50;
+            text-transform: uppercase;
+            transition: opacity 0.3s;
+            text-align: center;
+        }
+
+        .card.revealed .solution {
+            opacity: 1; /* Visible al revelar */
+        }
+
+        /* Controles */
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        button.action-btn {
+            padding: 12px 24px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-weight: bold;
+            color: white;
+        }
+
+        #btn-reveal {
+            background-color: #2ecc71;
+            display: none; /* Se muestra al desbloquear */
+        }
+        #btn-reveal:hover { background-color: #27ae60; }
+
+        #btn-next {
+            background-color: #3498db;
+        }
+        #btn-next:hover { background-color: #2980b9; }
+
+        #btn-next:disabled {
+            background-color: #bdc3c7;
+            cursor: default;
+        }
+
+        .status-msg {
+            margin-top: 10px;
+            font-style: italic;
+            color: #7f8c8d;
+            height: 20px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>Juego de Conceptos Económicos</h1>
+    <h2 id="round-indicator">Cargando...</h2>
+
+    <div class="timer-wrapper">
+        <div class="timer-container" id="timer-box">
+            <span id="timer">60</span> seg
+        </div>
+        <button id="btn-stop-timer" onclick="forceUnlock()" title="Desbloquear soluciones ahora">🔓</button>
+    </div>
+    
+    <div class="status-msg" id="status-msg">Haz clic en una tarjeta para voltearla o espera al tiempo.</div>
+
+    <div class="cards-container" id="game-board">
+        </div>
+
+    <div class="controls">
+        <button id="btn-reveal" class="action-btn" onclick="revealAll()">👁️ Ver todas las soluciones</button>
+        <button id="btn-next" class="action-btn" onclick="nextRound()">Siguiente Ronda ➡️</button>
+    </div>
+
+    <script>
+        // LISTA FIJA DE DATOS CON LOS CAMBIOS FINALES
+        const allData = [
+            // Ronda 1
+            { w: "Deflación", i: "📉🏷️🔻" },
+            { w: "Deuda pública", i: "🏛️⛓️💰" },
+            { w: "Suministro", i: "⚡💧🚛" },
+            { w: "Licitación", i: "🙋‍♂️🔨💰" }, 
+            { w: "Carga y gravamen", i: "🎒⚓🏠" },
+
+            // Ronda 2
+            { w: "Desempleo", i: "🚫👔📉" },
+            { w: "Corrupción", i: "👺💰🤥" },
+            { w: "Marketing", i: "📺🎯🧠" }, // CAMBIO: TV, Diana, Cerebro
+            { w: "Ingreso", i: "💰📥💹" },
+            { w: "Excedencia", i: "⏸️📅🏖️" },
+
+            // Ronda 3
+            { w: "Tasas", i: "🎓🏫🧾" }, 
+            { w: "Recortes", i: "✂️💰🏥" },
+            { w: "Derroche", i: "🚽💸🍾" },
+            { w: "Evasión fiscal", i: "🏃‍♂️💨💰👮" },
+            { w: "Avalista", i: "🛡️👤✍️" },
+
+            // Ronda 4
+            { w: "Hipoteca", i: "🏠🤝🏦" },
+            { w: "Pyme", i: "🏪💻👥" }, 
+            { w: "Sociedad", i: "👥🤝📜" },
+            { w: "Gastos", i: "💸📤📉" },
+            { w: "Recesión", i: "📉🐌🌧️" },
+
+            // Ronda 5
+            { w: "Desgravación", i: "📝🔙💰" }, 
+            { w: "Derecho devengado", i: "⏳✅💰" },
+            { w: "Multinacional", i: "🌍🐙🏢" },
+            { w: "Ahorros", i: "🐷🗄️💰" }, 
+            { w: "Bolsa", i: "📈🔔🐂" },
+
+            // Ronda 6
+            { w: "Bienes de consumo", i: "🛒🍎📺" },
+            { w: "Ingresos", i: "💵➕📥" },
+            { w: "Comercio mayorista", i: "🏭📦📦" },
+            { w: "Despilfarro", i: "🔥💵🚿" },
+            { w: "Deuda", i: "⛓️💣💸" },
+
+            // Ronda 7
+            { w: "Liberado sindical", i: "🕒✊🆓" },
+            { w: "Préstamo", i: "🤲💰↩️" },
+            { w: "Sindicato", i: "✊📢🚩" },
+            { w: "Beneficio", i: "🤑📈➕" },
+            { w: "Capital", i: "💰🏗️🚜" },
+
+            // Ronda 8
+            { w: "Pérdidas", i: "💸📉😢" },
+            { w: "Excedente", i: "🧺🔝📦" },
+            { w: "Pago al contado", i: "🏪💵🧾" }, 
+            { w: "Convenio colectivo", i: "🤝📜👷‍♂️" },
+            { w: "Estatuto laboral", i: "⚖️👷‍♀️📖" },
+
+            // Ronda 9
+            { w: "Pensión", i: "👵👴💶" },
+            { w: "Agencia Tributaria", i: "🏛️🕵️‍♂️🔍" }, 
+            { w: "Impuestos", i: "💸🏛️😵" },
+            { w: "Patronal", i: "👔🎩🤵" },
+            { w: "Venta al por menor", i: "🏪➡️👤" },
+
+            // Ronda 10
+            { w: "Dinero negro", i: "⬛💵⬛" }, 
+            { w: "Declaración de la renta", i: "📝🗓️🏛️" },
+            { w: "Mercado bursátil", i: "🏦📊🦁" },
+            { w: "Venta al por mayor", i: "🏭➡️📦" },
+            { w: "Acciones", i: "🍰📄📊" },
+
+            // Ronda 11
+            { w: "Sindicalista", i: "👷‍♂️📢✊" },
+            { w: "Compañía", i: "🤝🏢🌐" },
+            { w: "Plan de jubilación", i: "👴🌴🍹" },
+            { w: "Aval", i: "✍️🛡️🤝" },
+            { w: "Superávit", i: "⚖️🟢📈" },
+
+            // Ronda 12
+            { w: "Deducción", i: "📝🔙💰" }, 
+            { w: "Crisis", i: "📉💥🆘" },
+            { w: "Desahucio", i: "🏠🚫👮‍♂️" },
+            { w: "Economía sumergida", i: "🌊💶🌊" }, 
+            { w: "Cartera de inversiones", i: "💼📂💎" },
+
+            // Ronda 13
+            { w: "Devengar", i: "⚖️🗓️💰" }, 
+            { w: "Inflación", i: "🛒🏷️📈" }, 
+            { w: "Auditoría", i: "🕵️‍♂️🔍📒" },
+            { w: "Paraíso fiscal", i: "🏝️💼🍹" },
+            { w: "Transferencia", i: "🏦📲🏦" },
+
+            // Ronda 14
+            { w: "Derrama", i: "🏢🔧💸" },
+            { w: "Comercio minorista", i: "🏪🛒🛍️" },
+            { w: "Déficit", i: "⚖️🔴📉" },
+            { w: "Mercancía", i: "📦🚢🚛" },
+            { w: "Insumo", i: "🌱🌾🥚" }, // CAMBIO: Semillas, Trigo(Harina), Huevo
+
+             // Ronda 15
+             { w: "Empresa", i: "🏢👔👥" },
+             { w: "PIB", i: "🌍🏭💰" },
+             { w: "Ganancias", i: "💰🆙😄" }
+        ];
+
+        let currentSetIndex = 0;
+        const itemsPerRound = 5;
+        let timeLeft = 60; // 60 segundos
+        let timerInterval;
+
+        const timerEl = document.getElementById('timer');
+        const timerBox = document.getElementById('timer-box');
+        const board = document.getElementById('game-board');
+        const btnReveal = document.getElementById('btn-reveal');
+        const btnNext = document.getElementById('btn-next');
+        const btnStop = document.getElementById('btn-stop-timer');
+        const statusMsg = document.getElementById('status-msg');
+        const roundInd = document.getElementById('round-indicator');
+
+        function initGame() {
+            renderRound();
+            startTimer();
+        }
+
+        function renderRound() {
+            board.innerHTML = '';
+            const start = currentSetIndex * itemsPerRound;
+            const end = start + itemsPerRound;
+            const currentItems = allData.slice(start, end);
+
+            // Actualizar indicador
+            const totalRounds = Math.ceil(allData.length / itemsPerRound);
+            roundInd.innerText = `Ronda ${currentSetIndex + 1} de ${totalRounds}`;
+
+            if (currentItems.length === 0) {
+                board.innerHTML = "<h2>¡Juego completado! 🎉</h2>";
+                document.querySelector('.timer-wrapper').style.display = 'none';
+                btnNext.style.display = 'none';
+                btnReveal.style.display = 'none';
+                statusMsg.style.display = 'none';
+                clearInterval(timerInterval);
+                return;
+            }
+            
+            // Si es la última ronda, deshabilitar botón de siguiente
+            if (currentSetIndex + 1 >= totalRounds) {
+                btnNext.textContent = "Finalizar";
+                btnNext.disabled = true;
+            } else {
+                btnNext.textContent = "Siguiente Ronda ➡️";
+                btnNext.disabled = false;
+            }
+
+            currentItems.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'card locked';
+                card.onclick = () => toggleCard(card);
+                
+                const iconDiv = document.createElement('div');
+                iconDiv.className = 'icons';
+                iconDiv.textContent = item.i;
+
+                const solDiv = document.createElement('div');
+                solDiv.className = 'solution';
+                solDiv.textContent = item.w;
+
+                card.appendChild(iconDiv);
+                card.appendChild(solDiv);
+                board.appendChild(card);
+            });
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeLeft = 60; // Reiniciar a 60
+            timerEl.textContent = timeLeft;
+            timerBox.classList.remove('timer-finished');
+            btnReveal.style.display = 'none'; 
+            btnStop.style.display = 'flex';   
+            statusMsg.textContent = "Tiempo corriendo. Puedes hacer clic en las cartas o desbloquear todo.";
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerEl.textContent = timeLeft;
+
+                if (timeLeft <= 0) {
+                    forceUnlock();
+                }
+            }, 1000);
+        }
+
+        function forceUnlock() {
+            clearInterval(timerInterval);
+            timerBox.classList.add('timer-finished');
+            timerEl.textContent = "0";
+            btnStop.style.display = 'none';
+            btnReveal.style.display = 'block';
+            statusMsg.textContent = "¡Tiempo detenido! Soluciones disponibles.";
+            
+            const cards = document.querySelectorAll('.card');
+            cards.forEach(c => c.classList.remove('locked'));
+        }
+
+        function toggleCard(card) {
+            card.classList.toggle('revealed');
+        }
+
+        function revealAll() {
+            const cards = document.querySelectorAll('.card');
+            cards.forEach(c => c.classList.add('revealed'));
+        }
+
+        function nextRound() {
+            currentSetIndex++;
+            renderRound();
+            if (currentSetIndex * itemsPerRound < allData.length) {
+                startTimer();
+            }
+        }
+
+        // Iniciar el juego
+        initGame();
+
+    </script>
+</body>
+</html>
