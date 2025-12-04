@@ -19,6 +19,48 @@
         h1 { color: #2c3e50; margin: 0; }
         h2 { color: #7f8c8d; font-size: 1rem; margin-bottom: 20px; }
 
+        /* Panel de configuración inicial */
+        .setup-panel {
+            background: #ffffff;
+            padding: 10px 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+            margin: 15px 0 10px 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .setup-panel label {
+            font-size: 0.95rem;
+            color: #2c3e50;
+        }
+
+        #btn-start {
+            padding: 8px 16px;
+            font-size: 0.95rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background-color: #16a085;
+            color: #ffffff;
+            font-weight: bold;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        #btn-start:hover {
+            background-color: #13856e;
+            transform: translateY(-1px);
+        }
+
+        #btn-start:disabled {
+            background-color: #bdc3c7;
+            cursor: default;
+            transform: none;
+        }
+
         /* Cronómetro */
         .timer-wrapper {
             display: flex;
@@ -177,7 +219,21 @@
 <body>
 
     <h1>Juego de Conceptos Económicos</h1>
-    <h2 id="round-indicator">Cargando...</h2>
+    <h2 id="round-indicator">Elige el modo y pulsa «Iniciar actividad».</h2>
+
+    <!-- Panel de configuración inicial -->
+    <div class="setup-panel">
+        <label><strong>Modo de presentación:</strong></label>
+        <label>
+            <input type="radio" name="modo" value="5" checked>
+            Grupos de 5 tarjetas
+        </label>
+        <label>
+            <input type="radio" name="modo" value="1">
+            Una tarjeta cada vez
+        </label>
+        <button id="btn-start" onclick="startActivity()">Iniciar actividad ▶️</button>
+    </div>
 
     <div class="timer-wrapper">
         <div class="timer-container" id="timer-box">
@@ -186,10 +242,10 @@
         <button id="btn-stop-timer" onclick="forceUnlock()" title="Desbloquear soluciones ahora">🔓</button>
     </div>
     
-    <div class="status-msg" id="status-msg">Haz clic en una tarjeta para voltearla o espera al tiempo.</div>
+    <div class="status-msg" id="status-msg">Selecciona el modo y después inicia la actividad.</div>
 
     <div class="cards-container" id="game-board">
-        </div>
+    </div>
 
     <div class="controls">
         <button id="btn-reveal" class="action-btn" onclick="revealAll()">👁️ Ver todas las soluciones</button>
@@ -209,7 +265,7 @@
             // Ronda 2
             { w: "Desempleo", i: "🚫👔📉" },
             { w: "Corrupción", i: "👺💰🤥" },
-            { w: "Marketing", i: "📺🎯🧠" }, // CAMBIO: TV, Diana, Cerebro
+            { w: "Marketing", i: "📺🎯🧠" },
             { w: "Ingreso", i: "💰📥💹" },
             { w: "Excedencia", i: "⏸️📅🏖️" },
 
@@ -295,16 +351,16 @@
             { w: "Comercio minorista", i: "🏪🛒🛍️" },
             { w: "Déficit", i: "⚖️🔴📉" },
             { w: "Mercancía", i: "📦🚢🚛" },
-            { w: "Insumo", i: "🌱🌾🥚" }, // CAMBIO: Semillas, Trigo(Harina), Huevo
+            { w: "Insumo", i: "🌱🌾🥚" },
 
-             // Ronda 15
-             { w: "Empresa", i: "🏢👔👥" },
-             { w: "PIB", i: "🌍🏭💰" },
-             { w: "Ganancias", i: "💰🆙😄" }
+            // Ronda 15
+            { w: "Empresa", i: "🏢👔👥" },
+            { w: "PIB", i: "🌍🏭💰" },
+            { w: "Ganancias", i: "💰🆙😄" }
         ];
 
         let currentSetIndex = 0;
-        const itemsPerRound = 5;
+        let itemsPerRound = 5; // ahora configurable
         let timeLeft = 60; // 60 segundos
         let timerInterval;
 
@@ -316,10 +372,25 @@
         const btnStop = document.getElementById('btn-stop-timer');
         const statusMsg = document.getElementById('status-msg');
         const roundInd = document.getElementById('round-indicator');
+        const btnStart = document.getElementById('btn-start');
+
+        function startActivity() {
+            // Leer modo seleccionado (5 en 5 o 1 en 1)
+            const selected = document.querySelector('input[name="modo"]:checked');
+            itemsPerRound = selected ? parseInt(selected.value, 10) : 5;
+
+            currentSetIndex = 0;
+            initGame();
+
+            // Bloquear configuración inicial para que no se cambie en mitad del juego
+            btnStart.disabled = true;
+            const radios = document.querySelectorAll('input[name="modo"]');
+            radios.forEach(r => r.disabled = true);
+        }
 
         function initGame() {
             renderRound();
-            startTimer();
+            startTimer(); // El cronómetro solo se pone en marcha cuando se pulsa "Iniciar actividad"
         }
 
         function renderRound() {
@@ -343,7 +414,8 @@
             }
             
             // Si es la última ronda, deshabilitar botón de siguiente
-            if (currentSetIndex + 1 >= totalRounds) {
+            const total = totalRounds;
+            if (currentSetIndex + 1 >= total) {
                 btnNext.textContent = "Finalizar";
                 btnNext.disabled = true;
             } else {
@@ -368,6 +440,8 @@
                 card.appendChild(solDiv);
                 board.appendChild(card);
             });
+
+            statusMsg.textContent = "Tiempo corriendo. Puedes hacer clic en las cartas o desbloquear todo.";
         }
 
         function startTimer() {
@@ -377,7 +451,6 @@
             timerBox.classList.remove('timer-finished');
             btnReveal.style.display = 'none'; 
             btnStop.style.display = 'flex';   
-            statusMsg.textContent = "Tiempo corriendo. Puedes hacer clic en las cartas o desbloquear todo.";
             
             timerInterval = setInterval(() => {
                 timeLeft--;
@@ -418,9 +491,8 @@
             }
         }
 
-        // Iniciar el juego
-        initGame();
-
+        // NOTA: ya no llamamos a initGame() al cargar.
+        // El juego solo arranca cuando se pulsa "Iniciar actividad".
     </script>
 </body>
 </html>
